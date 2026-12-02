@@ -21,7 +21,7 @@ export default function Footer() {
           <p className="mt-3 text-xs text-muted">{profile.location}</p>
         </div>
 
-        <div className="grid grid-cols-4 gap-3 sm:flex sm:flex-wrap sm:items-center" data-build-group data-build-label="Socials">
+        <div className="grid grid-cols-3 gap-3 sm:flex sm:flex-wrap sm:items-center" data-build-group data-build-label="Socials">
           {SOCIAL_LINKS.map(({ label, href, Icon, external }) => (
             <a
               key={label}

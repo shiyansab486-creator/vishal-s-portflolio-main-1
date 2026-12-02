@@ -14,15 +14,18 @@ gsap.registerPlugin(ScrollTrigger);
 
 function playVideo(video: HTMLVideoElement, fileName: string) {
   void video.play().catch((error: unknown) => {
+    if (error instanceof Error && error.name === "AbortError") return;
     console.error(`Unable to autoplay ${fileName}`, error);
   });
 }
 
 function ReelCard({
   item,
+  enabled,
   onOpen,
 }: {
   item: Reel;
+  enabled: boolean;
   onOpen: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -30,7 +33,7 @@ function ReelCard({
 
   useEffect(() => {
     const vid = videoRef.current;
-    if (!vid || missing) return;
+    if (!vid || !enabled || missing) return;
     vid.muted = true;
     vid.defaultMuted = true;
 
@@ -50,7 +53,7 @@ function ReelCard({
       document.removeEventListener("visibilitychange", ensurePlaying);
       vid.pause();
     };
-  }, [missing, item.fileName]);
+  }, [enabled, missing, item.fileName]);
 
   return (
     <article
@@ -60,33 +63,34 @@ function ReelCard({
     >
       <button
         type="button"
-        onClick={() => !missing && onOpen()}
+        onClick={() => enabled && !missing && onOpen()}
+        disabled={!enabled || missing}
         className="reel-frame group relative block aspect-[9/16] w-full cursor-pointer overflow-hidden rounded-[26px] text-left"
         aria-label={missing ? `${item.fileName} missing` : `Open ${item.title} with sound`}
       >
         <span className="reel-media block h-full w-full">
           <video
             ref={videoRef}
-            src={item.src}
-            poster={item.thumb}
-            autoPlay
+            src={enabled ? item.src : undefined}
+            poster={enabled ? item.thumb : undefined}
+            autoPlay={enabled}
             loop
             muted
             playsInline
             disablePictureInPicture
-            preload="auto"
+            preload={enabled ? "auto" : "none"}
             className={`h-full w-full object-cover transition-opacity duration-500 ${
               missing ? "opacity-0" : "opacity-100"
             }`}
             onCanPlay={(e) => {
               const v = e.currentTarget;
-              if (!document.hidden && v.paused) {
+              if (enabled && !document.hidden && v.paused) {
                 playVideo(v, item.fileName);
               }
             }}
             onPause={(e) => {
               const v = e.currentTarget;
-              if (!document.hidden && !missing) {
+              if (enabled && !document.hidden && !missing) {
                 playVideo(v, item.fileName);
               }
             }}
@@ -123,7 +127,7 @@ function ReelCard({
   );
 }
 
-export default function ReelWall() {
+export default function ReelWall({ enabled }: { enabled: boolean }) {
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -364,10 +368,16 @@ export default function ReelWall() {
 
     const vid = modalVideoRef.current;
     if (vid) {
-      vid.play().catch(() => {
+      vid.play().catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        if (!(error instanceof Error) || error.name !== "NotAllowedError") {
+          console.error(`Unable to play ${open.fileName}`, error);
+          return;
+        }
+
         vid.muted = true;
         setMuted(true);
-        vid.play().catch(() => undefined);
+        playVideo(vid, open.fileName);
       });
     }
 
@@ -451,6 +461,7 @@ export default function ReelWall() {
             <div key={item.id} className={isMobile ? "snap-center" : undefined}>
               <ReelCard
                 item={item}
+                enabled={enabled}
                 onOpen={() => {
                   setModalShape("portrait");
                   setMuted(false);
@@ -528,7 +539,7 @@ export default function ReelWall() {
                   setModalShape(ratio > 1.2 ? "landscape" : ratio >= 0.85 ? "square" : "portrait");
                 }}
                 onPause={(e) => {
-                  if (!document.hidden) e.currentTarget.play().catch(() => undefined);
+                  if (!document.hidden) playVideo(e.currentTarget, open.fileName);
                 }}
               />
             </div>

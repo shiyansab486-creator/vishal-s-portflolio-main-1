@@ -14,7 +14,6 @@ export const profile = {
   phone: "+91 72497 52272",
   whatsapp: "917249752272",
   instagram: "https://www.instagram.com/2b_spidy",
-  linkedin: "https://linkedin.com/in/vishal",
   photo: PORTRAIT_SRC,
   positioning:
     "I create engaging, visually compelling video content that helps brands, creators, and businesses communicate their stories effectively.",

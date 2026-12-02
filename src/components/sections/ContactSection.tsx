@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Mail } from "lucide-react";
-import { InstagramIcon, LinkedinIcon, WhatsappIcon } from "../social-icons";
+import { InstagramIcon, WhatsappIcon } from "../social-icons";
 import { profile } from "../../data/profile";
 import { LiquidButton } from "../ui/liquid-glass-button";
 
@@ -14,21 +14,12 @@ const PROJECT_TYPES = [
   "Other",
 ];
 
-type SavedInquiry = {
-  name: string;
-  email: string;
-  phone: string;
-  type: string;
-  message: string;
-  createdAt: string;
-};
-
 export default function ContactSection() {
   const [form, setForm] = useState({ name: "", email: "", phone: "", type: "", message: "", website: "" });
-  const [status, setStatus] = useState<"idle" | "sending" | "success">("idle");
+  const [status, setStatus] = useState<"idle" | "ready">("idle");
   const [error, setError] = useState("");
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
@@ -37,29 +28,12 @@ export default function ContactSection() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) return setError("Please enter a valid email.");
     if (form.message.trim().length < 10) return setError("Tell me a little about the project (10+ characters).");
 
-    setStatus("sending");
-    try {
-      const existingRaw = localStorage.getItem("vishal_portfolio_inquiries");
-      const existing: SavedInquiry[] = existingRaw ? JSON.parse(existingRaw) : [];
-      existing.unshift({
-        name: form.name.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
-        type: form.type || "General",
-        message: form.message.trim(),
-        createdAt: new Date().toISOString(),
-      });
-      localStorage.setItem("vishal_portfolio_inquiries", JSON.stringify(existing.slice(0, 25)));
-    } catch {
-      // Ignore storage quota errors in restricted browsing contexts
-    }
-
-    await new Promise((r) => setTimeout(r, 350));
-    setStatus("success");
+    setStatus("ready");
   };
 
+  const phoneBrief = form.phone.trim() ? ` Phone/WhatsApp: ${form.phone.trim()}.` : "";
   const whatsappBrief = encodeURIComponent(
-    `Hi Vishal, I'm ${form.name.trim()} (${form.email.trim()}). Project type: ${form.type || "Video Edit"}. ${form.message.trim()}`
+    `Hi Vishal, I'm ${form.name.trim()} (${form.email.trim()}).${phoneBrief} Project type: ${form.type || "Video Edit"}. ${form.message.trim()}`
   );
   const emailSubject = encodeURIComponent(
     `Project Inquiry: ${form.type || "Video Editing"} — ${form.name.trim()}`
@@ -112,28 +86,19 @@ export default function ContactSection() {
               >
                 <InstagramIcon className="h-4.5 w-4.5" />
               </a>
-              <a
-                href={profile.linkedin}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="LinkedIn"
-                className="glass-btn flex h-11 w-11 items-center justify-center rounded-full text-paper/80 hover:text-accent"
-              >
-                <LinkedinIcon className="h-4.5 w-4.5" />
-              </a>
             </div>
           </div>
         </div>
 
         <div className="liquid-glass relative rounded-2xl border-accent/20 p-8 md:p-10" data-build="rect" data-build-label="Inquiry form">
-          {status === "success" ? (
+          {status === "ready" ? (
             <div className="flex h-full flex-col items-start justify-center">
               <p className="font-display text-4xl tracking-wide text-paper">
                 INQUIRY READY<span className="text-signal">.</span>
               </p>
               <p className="mt-3 text-sm leading-relaxed text-muted">
-                Thanks {form.name.split(" ")[0]} — your project brief has been saved. Send it directly on
-                WhatsApp or Email so I can review your footage right away.
+                Thanks {form.name.split(" ")[0]} — your project brief is ready. Choose WhatsApp or Email below
+                to send it directly.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <LiquidButton
@@ -179,6 +144,7 @@ export default function ContactSection() {
               <div className="mt-6 grid gap-5 sm:grid-cols-2" data-build-group data-build-label="Fields">
                 <input
                   className="field"
+                  aria-label="Your name"
                   placeholder="Your name *"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -187,6 +153,7 @@ export default function ContactSection() {
                 <input
                   className="field"
                   type="email"
+                  aria-label="Email address"
                   placeholder="Email address *"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -194,6 +161,7 @@ export default function ContactSection() {
                 />
                 <input
                   className="field"
+                  aria-label="Phone or WhatsApp"
                   placeholder="Phone / WhatsApp"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -201,6 +169,7 @@ export default function ContactSection() {
                 />
                 <select
                   className="field"
+                  aria-label="Project type"
                   value={form.type}
                   onChange={(e) => setForm({ ...form, type: e.target.value })}
                 >
@@ -213,6 +182,7 @@ export default function ContactSection() {
               <textarea
                 className="field mt-5 resize-none"
                 rows={5}
+                aria-label="Project description"
                 placeholder="Describe your project — footage, style references, deadline... *"
                 value={form.message}
                 onChange={(e) => setForm({ ...form, message: e.target.value })}
@@ -226,8 +196,8 @@ export default function ContactSection() {
               )}
 
               <div className="mt-8">
-                <LiquidButton type="submit" className="w-full" size="xl" disabled={status === "sending"}>
-                  {status === "sending" ? "Sending..." : "Submit Inquiry"}
+                <LiquidButton type="submit" className="w-full" size="xl">
+                  Prepare Inquiry
                 </LiquidButton>
               </div>
             </form>

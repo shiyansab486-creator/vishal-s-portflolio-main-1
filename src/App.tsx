@@ -43,7 +43,7 @@ export default function App() {
         <Navbar />
         <main>
           <Hero />
-          <ReelWall />
+          <ReelWall enabled={entered} />
           <Services />
           <About />
           <Approach />
