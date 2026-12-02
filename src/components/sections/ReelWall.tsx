@@ -9,21 +9,27 @@ gsap.registerPlugin(ScrollTrigger);
 /* =====================================================================
    VISUAL STORIES IN MOTION — pinned horizontal reel wall.
    Vertical 9:16 clips ride a track that slides as you scroll.
-   All reels play continuously in a muted loop with no play/pause/stop UI.
+   Visible reels play in a muted loop; off-screen reels pause to avoid
+   competing for bandwidth and decoder resources.
    ===================================================================== */
+
+function playVideo(video: HTMLVideoElement, fileName: string) {
+  void video.play().catch((error: unknown) => {
+    console.error(`Unable to autoplay ${fileName}`, error);
+  });
+}
 
 function ReelCard({
   item,
-  index,
   onOpen,
 }: {
   item: Reel;
-  index: number;
   onOpen: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [missing, setMissing] = useState(false);
-  const [eager, setEager] = useState(index < 5);
+  const [inView, setInView] = useState(false);
+  const inViewRef = useRef(false);
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -31,39 +37,36 @@ function ReelCard({
     vid.muted = true;
     vid.defaultMuted = true;
 
-    const ensurePlay = () => {
-      if (!document.hidden && vid.paused) {
-        vid.play().catch(() => undefined);
+    let isIntersecting = false;
+    const syncPlayback = () => {
+      if (!isIntersecting || document.hidden) {
+        vid.pause();
+        return;
       }
+
+      if (vid.paused) playVideo(vid, item.fileName);
     };
 
     const io = new IntersectionObserver(
       (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            setEager(true);
-            ensurePlay();
-          }
-        });
+        const entry = entries[0];
+        isIntersecting = Boolean(entry?.isIntersecting);
+        inViewRef.current = isIntersecting;
+        setInView(isIntersecting);
+        syncPlayback();
       },
-      { rootMargin: "250px 900px", threshold: 0.01 }
+      { threshold: 0.15 }
     );
     io.observe(vid);
 
-    const warmTimer = window.setTimeout(() => {
-      setEager(true);
-      ensurePlay();
-    }, 900 + index * 220);
-
-    document.addEventListener("visibilitychange", ensurePlay);
-    if (eager) ensurePlay();
+    document.addEventListener("visibilitychange", syncPlayback);
 
     return () => {
       io.disconnect();
-      window.clearTimeout(warmTimer);
-      document.removeEventListener("visibilitychange", ensurePlay);
+      document.removeEventListener("visibilitychange", syncPlayback);
+      vid.pause();
     };
-  }, [missing, index, eager]);
+  }, [missing, item.fileName]);
 
   return (
     <article
@@ -81,28 +84,30 @@ function ReelCard({
             ref={videoRef}
             src={item.src}
             poster={item.thumb}
-            autoPlay
             loop
             muted
             playsInline
             disablePictureInPicture
-            preload={eager ? "auto" : "metadata"}
+            preload={inView ? "auto" : "none"}
             className={`h-full w-full object-cover transition-opacity duration-500 ${
               missing ? "opacity-0" : "opacity-100"
             }`}
-            onLoadedData={(e) => {
-              const v = e.currentTarget;
-              v.muted = true;
-              if (v.paused) v.play().catch(() => undefined);
-            }}
             onCanPlay={(e) => {
               const v = e.currentTarget;
-              if (v.paused) v.play().catch(() => undefined);
+              if (inViewRef.current && !document.hidden && v.paused) {
+                playVideo(v, item.fileName);
+              }
             }}
             onPause={(e) => {
-              if (!document.hidden && !missing) e.currentTarget.play().catch(() => undefined);
+              const v = e.currentTarget;
+              if (inViewRef.current && !document.hidden && !missing) {
+                playVideo(v, item.fileName);
+              }
             }}
-            onError={() => setMissing(true)}
+            onError={(e) => {
+              console.error(`Video failed to load ${item.fileName}`, e.currentTarget.error);
+              setMissing(true);
+            }}
           />
 
           <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.14),transparent_32%,rgba(0,0,0,0.82)_100%)]" />
@@ -456,11 +461,10 @@ export default function ReelWall() {
               : "px-[calc(50vw-8.5rem)]"
           }`}
         >
-          {reels.map((item, idx) => (
+          {reels.map((item) => (
             <div key={item.id} className={isMobile ? "snap-center" : undefined}>
               <ReelCard
                 item={item}
-                index={idx}
                 onOpen={() => {
                   setModalShape("portrait");
                   setMuted(false);
