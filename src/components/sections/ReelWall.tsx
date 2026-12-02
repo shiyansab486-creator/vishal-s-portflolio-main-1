@@ -9,8 +9,7 @@ gsap.registerPlugin(ScrollTrigger);
 /* =====================================================================
    VISUAL STORIES IN MOTION — pinned horizontal reel wall.
    Vertical 9:16 clips ride a track that slides as you scroll.
-   The centered visible reel plays in a muted loop to avoid competing
-   for bandwidth and decoder resources.
+   All web-optimized reels play simultaneously in muted loops.
    ===================================================================== */
 
 function playVideo(video: HTMLVideoElement, fileName: string) {
@@ -21,11 +20,9 @@ function playVideo(video: HTMLVideoElement, fileName: string) {
 
 function ReelCard({
   item,
-  isActive,
   onOpen,
 }: {
   item: Reel;
-  isActive: boolean;
   onOpen: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -37,8 +34,8 @@ function ReelCard({
     vid.muted = true;
     vid.defaultMuted = true;
 
-    const syncPlayback = () => {
-      if (!isActive || document.hidden) {
+    const ensurePlaying = () => {
+      if (document.hidden) {
         vid.pause();
         return;
       }
@@ -46,14 +43,14 @@ function ReelCard({
       if (vid.paused) playVideo(vid, item.fileName);
     };
 
-    syncPlayback();
-    document.addEventListener("visibilitychange", syncPlayback);
+    ensurePlaying();
+    document.addEventListener("visibilitychange", ensurePlaying);
 
     return () => {
-      document.removeEventListener("visibilitychange", syncPlayback);
+      document.removeEventListener("visibilitychange", ensurePlaying);
       vid.pause();
     };
-  }, [isActive, missing, item.fileName]);
+  }, [missing, item.fileName]);
 
   return (
     <article
@@ -72,23 +69,24 @@ function ReelCard({
             ref={videoRef}
             src={item.src}
             poster={item.thumb}
+            autoPlay
             loop
             muted
             playsInline
             disablePictureInPicture
-            preload={isActive ? "auto" : "none"}
+            preload="auto"
             className={`h-full w-full object-cover transition-opacity duration-500 ${
               missing ? "opacity-0" : "opacity-100"
             }`}
             onCanPlay={(e) => {
               const v = e.currentTarget;
-              if (isActive && !document.hidden && v.paused) {
+              if (!document.hidden && v.paused) {
                 playVideo(v, item.fileName);
               }
             }}
             onPause={(e) => {
               const v = e.currentTarget;
-              if (isActive && !document.hidden && !missing) {
+              if (!document.hidden && !missing) {
                 playVideo(v, item.fileName);
               }
             }}
@@ -131,7 +129,6 @@ export default function ReelWall() {
   const barRef = useRef<HTMLDivElement>(null);
   const modalVideoRef = useRef<HTMLVideoElement>(null);
   const [open, setOpen] = useState<Reel | null>(null);
-  const [activeReelId, setActiveReelId] = useState<string | null>(null);
   const [modalShape, setModalShape] = useState<"portrait" | "square" | "landscape">("portrait");
   const [muted, setMuted] = useState(false);
   const [cleared, setCleared] = useState(false);
@@ -141,56 +138,6 @@ export default function ReelWall() {
   );
   const reduced =
     typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  useEffect(() => {
-    const section = sectionRef.current;
-    const track = trackRef.current;
-    if (!section || !track) return;
-
-    let frame = 0;
-    const selectActiveReel = () => {
-      frame = 0;
-      const centerX = window.innerWidth / 2;
-      const centerY = window.innerHeight / 2;
-      let closestId: string | null = null;
-      let closestDistance = Infinity;
-
-      section.querySelectorAll<HTMLElement>("[data-reel-card]").forEach((card) => {
-        const rect = card.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const visibleWidth = Math.max(0, Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0));
-        const visibleHeight = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
-        const visibleRatio = (visibleWidth * visibleHeight) / (rect.width * rect.height);
-        if (visibleRatio < 0.15) return;
-
-        const distance = Math.hypot(
-          centerX - (rect.left + rect.width / 2),
-          centerY - (rect.top + rect.height / 2)
-        );
-        if (distance < closestDistance) {
-          closestId = card.dataset.reelId ?? null;
-          closestDistance = distance;
-        }
-      });
-
-      setActiveReelId((current) => (current === closestId ? current : closestId));
-    };
-    const scheduleSelection = () => {
-      if (!frame) frame = requestAnimationFrame(selectActiveReel);
-    };
-
-    window.addEventListener("scroll", scheduleSelection, { passive: true });
-    window.addEventListener("resize", scheduleSelection);
-    track.addEventListener("scroll", scheduleSelection, { passive: true });
-    scheduleSelection();
-
-    return () => {
-      window.removeEventListener("scroll", scheduleSelection);
-      window.removeEventListener("resize", scheduleSelection);
-      track.removeEventListener("scroll", scheduleSelection);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [isMobile]);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -504,7 +451,6 @@ export default function ReelWall() {
             <div key={item.id} className={isMobile ? "snap-center" : undefined}>
               <ReelCard
                 item={item}
-                isActive={activeReelId === item.id && !open}
                 onOpen={() => {
                   setModalShape("portrait");
                   setMuted(false);

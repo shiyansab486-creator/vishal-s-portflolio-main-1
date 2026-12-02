@@ -20,7 +20,7 @@ export const reels: Reel[] = Array.from({ length: 17 }, (_, i) => {
     index,
     title: `Video ${index}`,
     category: CATEGORIES[i % CATEGORIES.length]!,
-    src: `/assets/videos/VIDEO-${index}.mp4`,
+    src: `/assets/videos/web/VIDEO-${index}.mp4`,
     thumb: `/assets/thumbs/VIDEO-${index}.jpg`,
     fileName: `VIDEO-${index}.mp4`,
     caption: `Reel ${index}`,
